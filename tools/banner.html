@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Banner — Letrero LED</title>
+<!-- Genera docs/banner.png (1280×640, también vale como "social preview" de GitHub).
+     Sirve el repo por HTTP y haz captura de #banner, p. ej. con tools/screenshots.py -->
+<style>
+  html, body { margin: 0; background: #000; }
+  #banner {
+    position: relative; width: 1280px; height: 640px; overflow: hidden; background: #050507;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f4f4f6;
+  }
+  .sign {
+    position: absolute; left: 48px; right: 48px; top: 48px; height: 340px;
+    border-radius: 28px; overflow: hidden; border: 2px solid #1e1e26;
+    box-shadow: 0 0 80px rgba(255, 45, 111, .25);
+  }
+  .sign > div { position: absolute; inset: 0; }
+  .caption { position: absolute; left: 56px; right: 56px; bottom: 54px; display: flex; align-items: center; gap: 26px; }
+  .caption img { width: 112px; height: 112px; border-radius: 26px; filter: drop-shadow(0 0 22px rgba(255,45,111,.55)); }
+  h1 { margin: 0; font-size: 60px; font-weight: 800; letter-spacing: .01em; line-height: 1.05; }
+  h1 b { color: #ff2d6f; text-shadow: 0 0 22px rgba(255,45,111,.8); }
+  p { margin: 10px 0 0; font-size: 25px; color: #a3a3b2; }
+  .tags { margin-left: auto; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+  .tags span { font-size: 18px; font-weight: 600; padding: 7px 16px; border-radius: 30px; border: 1px solid #33333d; color: #d8d8e0; }
+</style>
+<link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <div id="banner">
+    <div class="sign"><div id="sign"></div></div>
+    <div class="caption">
+      <img src="../assets/icons/icon-512.png" alt="">
+      <div>
+        <h1>Letrero <b>LED</b> &amp; Lightstick</h1>
+        <p>Tu móvil como cartel LED, varita de luz o luz para fotos</p>
+      </div>
+      <div class="tags"><span>PWA · offline</span><span>MIT</span></div>
+    </div>
+  </div>
+  <script type="module">
+    import { LedEngine } from '../js/led-engine.js';
+    const style = new URLSearchParams(location.search).get('style') || 'matrix';
+    const eng = new LedEngine(document.getElementById('sign'));
+    eng.setConfig({
+      text: '¡HOLA! ❤️', style, color: '#ff2d6f', bg: '#000000', motion: 'static', direction: 'left',
+      speed: 0, density: 30, asciiTint: 'green', neon: true, blink: false, blinkHz: 2, mirror: false, particles: 'hearts',
+    });
+    eng.start();
+  </script>
+</body>
+</html>

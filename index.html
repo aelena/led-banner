@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Convierte tu móvil en un cartel LED, una varita de luz para conciertos o un panel de luz para fotos. Funciona sin conexión.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Letrero LED">
+  <title>Letrero LED</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/styles.css">
+  <script src="./js/version.js"></script>
+</head>
+<body>
+
+  <!-- SPLASH SCREEN -->
+  <div id="splash" class="splash" role="status" aria-label="Cargando Letrero LED">
+    <div class="splash-board" aria-hidden="true"></div>
+    <img class="splash-logo" src="./assets/icons/icon-192.png" alt="" width="112" height="112">
+    <h1 class="splash-title">Letrero <b>LED</b></h1>
+    <p class="splash-sub">Cartel · Lightstick · Luz foto</p>
+    <div class="splash-bar" aria-hidden="true">
+      <i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i>
+      <i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i>
+      <i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i>
+    </div>
+    <p class="splash-version"><span id="splash-version"></span> · MIT License</p>
+  </div>
+  <script>
+    document.getElementById('splash-version').textContent = 'v' + (self.APP_VERSION || 'dev');
+  </script>
+
+  <!-- ===================== VISTA EDITOR ===================== -->
+  <main id="editor" class="editor">
+    <header class="top">
+      <div class="brand-row">
+        <div class="brand">
+          <img src="./assets/icons/icon-192.png" alt="" width="28" height="28">
+          <span>Letrero <b>LED</b></span>
+          <small class="ver" id="app-version"></small>
+        </div>
+        <button type="button" id="install-btn" class="pill" hidden>⬇ Instalar</button>
+      </div>
+
+      <div class="seg seg-modes" data-bind="mode" role="tablist" aria-label="Modo">
+        <button type="button" data-value="led">🔤 Cartel LED</button>
+        <button type="button" data-value="stick">🪄 Lightstick</button>
+        <button type="button" data-value="photo">💡 Luz foto</button>
+      </div>
+
+      <div class="preview" id="preview" aria-label="Vista previa">
+        <div class="pv-layer" id="pv-led" data-show="mode:led"></div>
+        <div class="pv-layer" id="pv-stick" data-show="mode:stick"></div>
+        <div class="pv-layer" id="pv-photo" data-show="mode:photo"></div>
+        <span class="pv-tag">Vista previa</span>
+      </div>
+    </header>
+
+    <div id="ios-hint" class="hint hint-ios" hidden>
+      📲 Para instalar: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>
+      <button type="button" class="hint-close" aria-label="Cerrar aviso">✕</button>
+    </div>
+
+    <!-- ============ MODO A: CARTEL LED ============ -->
+    <section class="panel" data-show="mode:led">
+      <div class="field">
+        <div class="text-wrap">
+          <textarea id="led-text" data-bind="led.text" rows="2" maxlength="280"
+            placeholder="Escribe tu mensaje…" enterkeyhint="go" autocomplete="off" spellcheck="false"></textarea>
+          <button type="button" id="text-clear" class="icon-btn" aria-label="Borrar texto">✕</button>
+        </div>
+        <div class="emoji-tabs" id="emoji-tabs" role="tablist"></div>
+        <div class="emoji-bar" id="emoji-bar"></div>
+      </div>
+
+      <div class="field">
+        <span class="label">Estilo</span>
+        <div class="seg seg-4" data-bind="led.style">
+          <button type="button" data-value="panel">Panel LED</button>
+          <button type="button" data-value="matrix">Matriz</button>
+          <button type="button" data-value="sharp">Nítido</button>
+          <button type="button" data-value="ascii">ASCII</button>
+        </div>
+      </div>
+
+      <div class="field" data-show="led.style:matrix,ascii">
+        <span class="label">Densidad de LEDs <output data-out="led.density"></output></span>
+        <input type="range" data-bind="led.density" min="12" max="56" step="2">
+      </div>
+
+      <div class="field" data-show="led.style:ascii">
+        <span class="label">Caracteres</span>
+        <div class="seg seg-2" data-bind="led.asciiSet">
+          <button type="button" data-value="blocks">Bloques █▓▒░</button>
+          <button type="button" data-value="classic">Clásico @#*+:.</button>
+        </div>
+      </div>
+
+      <div class="field" data-show="led.style:ascii">
+        <span class="label">Fósforo</span>
+        <div class="seg seg-4" data-bind="led.asciiTint">
+          <button type="button" data-value="green">Verde</button>
+          <button type="button" data-value="amber">Ámbar</button>
+          <button type="button" data-value="white">Blanco</button>
+          <button type="button" data-value="color">Color</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Color del texto</span>
+        <div class="swatches">
+          <div class="seg seg-swatch" data-bind="led.color">
+            <button type="button" data-value="#ff2d6f" style="--c:#ff2d6f" aria-label="Rosa"></button>
+            <button type="button" data-value="#ff1a1a" style="--c:#ff1a1a" aria-label="Rojo"></button>
+            <button type="button" data-value="#ffb000" style="--c:#ffb000" aria-label="Ámbar"></button>
+            <button type="button" data-value="#ffe600" style="--c:#ffe600" aria-label="Amarillo"></button>
+            <button type="button" data-value="#33ff66" style="--c:#33ff66" aria-label="Verde"></button>
+            <button type="button" data-value="#00e5ff" style="--c:#00e5ff" aria-label="Cian"></button>
+            <button type="button" data-value="#b14dff" style="--c:#b14dff" aria-label="Violeta"></button>
+            <button type="button" data-value="#ffffff" style="--c:#ffffff" aria-label="Blanco"></button>
+          </div>
+          <label class="picker" aria-label="Color personalizado del texto"><input type="color" data-bind="led.color"></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Color de fondo</span>
+        <div class="swatches">
+          <div class="seg seg-swatch" data-bind="led.bg">
+            <button type="button" data-value="#000000" style="--c:#000000" aria-label="Negro"></button>
+            <button type="button" data-value="#0a0a1f" style="--c:#0a0a1f" aria-label="Azul noche"></button>
+            <button type="button" data-value="#1a0010" style="--c:#1a0010" aria-label="Burdeos"></button>
+            <button type="button" data-value="#002211" style="--c:#002211" aria-label="Verde oscuro"></button>
+            <button type="button" data-value="#ffffff" style="--c:#ffffff" aria-label="Blanco"></button>
+          </div>
+          <label class="picker" aria-label="Color personalizado del fondo"><input type="color" data-bind="led.bg"></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Movimiento</span>
+        <div class="seg seg-3" data-bind="led.motion">
+          <button type="button" data-value="auto">Auto</button>
+          <button type="button" data-value="static">Fijo (ajustar)</button>
+          <button type="button" data-value="scroll">Marquesina</button>
+        </div>
+      </div>
+
+      <div class="field row" data-show="led.motion:auto,scroll">
+        <div class="grow">
+          <span class="label">Velocidad <output data-out="led.speed" data-fmt="x"></output></span>
+          <input type="range" data-bind="led.speed" min="0" max="5" step="0.25">
+        </div>
+        <div class="seg seg-dir" data-bind="led.direction" aria-label="Dirección">
+          <button type="button" data-value="left" aria-label="Hacia la izquierda">⬅</button>
+          <button type="button" data-value="right" aria-label="Hacia la derecha">➡</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Partículas</span>
+        <div class="seg seg-wrap" data-bind="led.particles">
+          <button type="button" data-value="none">Ninguna</button>
+          <button type="button" data-value="auto">Auto (emojis)</button>
+          <button type="button" data-value="hearts">💗</button>
+          <button type="button" data-value="sparkles">✨</button>
+          <button type="button" data-value="fire">🔥</button>
+          <button type="button" data-value="party">🎉</button>
+          <button type="button" data-value="music">🎶</button>
+          <button type="button" data-value="confetti">🎊 Confeti</button>
+        </div>
+      </div>
+
+      <div class="field toggles">
+        <label class="switch"><input type="checkbox" data-bind="led.neon"><span></span>Neón</label>
+        <label class="switch"><input type="checkbox" data-bind="led.blink"><span></span>Parpadeo</label>
+        <label class="switch"><input type="checkbox" data-bind="led.mirror"><span></span>Espejo</label>
+      </div>
+
+      <div class="field" data-show="led.blink:true">
+        <span class="label">Frecuencia de parpadeo <output data-out="led.blinkHz" data-fmt="Hz"></output></span>
+        <input type="range" data-bind="led.blinkHz" min="0.5" max="10" step="0.5">
+      </div>
+
+      <div class="saved">
+        <div class="saved-head">
+          <h2>⭐ Favoritos</h2>
+          <button type="button" id="fav-current" class="pill">☆ Guardar actual</button>
+        </div>
+        <div id="fav-list" class="saved-list"></div>
+        <div class="saved-head">
+          <h2>🕘 Recientes</h2>
+          <button type="button" id="clear-history" class="pill pill-ghost">Limpiar</button>
+        </div>
+        <div id="history-list" class="saved-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ MODO B: LIGHTSTICK ============ -->
+    <section class="panel" data-show="mode:stick">
+      <div class="field">
+        <span class="label">Paleta</span>
+        <div class="palettes" id="palettes"></div>
+        <div class="palette-edit" id="palette-edit"></div>
+      </div>
+
+      <div class="field">
+        <span class="label">Transición</span>
+        <div class="seg seg-wrap" data-bind="stick.effect">
+          <button type="button" data-value="fade">Suave</button>
+          <button type="button" data-value="strobe">Corte seco</button>
+          <button type="button" data-value="flash">Flash</button>
+          <button type="button" data-value="pulse">Pulso</button>
+          <button type="button" data-value="rainbow">Arcoíris</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Ritmo</span>
+        <div class="bpm-box">
+          <button type="button" id="tap-btn" class="tap-btn">
+            <span class="tap-big"><output data-out="stick.bpm"></output> <small>BPM</small></span>
+            <span class="tap-sub">👆 Toca al ritmo de la música</span>
+          </button>
+          <div class="bpm-tools">
+            <button type="button" class="pill" data-bpm="half">½</button>
+            <button type="button" class="pill" data-bpm="double">×2</button>
+          </div>
+        </div>
+        <input type="range" data-bind="stick.bpm" min="40" max="240" step="1" aria-label="BPM">
+      </div>
+
+      <div class="field">
+        <span class="label">Símbolo central</span>
+        <div class="seg seg-wrap" data-bind="stick.icon">
+          <button type="button" data-value="">Ninguno</button>
+          <button type="button" data-value="❤️">❤️</button>
+          <button type="button" data-value="⭐">⭐</button>
+          <button type="button" data-value="⚡">⚡</button>
+          <button type="button" data-value="🔥">🔥</button>
+          <button type="button" data-value="🪩">🪩</button>
+          <button type="button" data-value="🙌">🙌</button>
+          <button type="button" data-value="🎶">🎶</button>
+        </div>
+        <input type="text" data-bind="stick.icon" maxlength="4" placeholder="…u otro emoji o letra" class="small-input">
+      </div>
+
+      <div class="field toggles">
+        <label class="switch"><input type="checkbox" data-bind="stick.particles"><span></span>Partículas del símbolo</label>
+      </div>
+    </section>
+
+    <!-- ============ MODO C: LUZ FOTO ============ -->
+    <section class="panel" data-show="mode:photo">
+      <p class="hint">☀️ Sube el <b>brillo de tu pantalla al 100%</b> antes de proyectar para obtener la máxima luz.</p>
+
+      <div class="field">
+        <span class="label">Presets</span>
+        <div class="presets" id="photo-presets"></div>
+      </div>
+
+      <div class="field">
+        <span class="label">Temperatura <output data-out="photo.kelvin" data-fmt="K"></output></span>
+        <input type="range" class="kelvin" data-bind="photo.kelvin" min="1500" max="10000" step="100">
+      </div>
+
+      <div class="field">
+        <span class="label">Color libre</span>
+        <div class="hsl">
+          <input type="range" class="hue" id="ph-h" min="0" max="359" step="1" aria-label="Tono">
+          <input type="range" class="sat" id="ph-s" min="0" max="100" step="1" aria-label="Saturación">
+          <input type="range" class="lig" id="ph-l" min="0" max="100" step="1" aria-label="Luminosidad">
+        </div>
+        <div class="swatches">
+          <input type="text" id="ph-hex" class="small-input hex" maxlength="7" spellcheck="false" aria-label="Color HEX">
+          <label class="picker" aria-label="Selector de color"><input type="color" data-bind="photo.color"></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Intensidad <output data-out="photo.intensity" data-fmt="%"></output></span>
+        <input type="range" data-bind="photo.intensity" min="10" max="100" step="1">
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="foot-version"></span> · <a href="./LICENSE" target="_blank" rel="noopener">MIT License</a>
+      · <span id="offline-state">Preparando modo sin conexión…</span>
+    </footer>
+
+    <button type="button" id="project-btn" class="project-btn">▶ PROYECTAR</button>
+  </main>
+
+  <!-- ===================== VISTA PROYECCIÓN ===================== -->
+  <section id="stage" class="stage" hidden aria-label="Proyección a pantalla completa">
+    <div class="stage-layer" id="stage-led" hidden></div>
+    <div class="stage-layer" id="stage-stick" hidden></div>
+    <div class="stage-layer" id="stage-photo" hidden></div>
+    <div class="stage-ui" id="stage-ui">
+      <button type="button" class="stage-btn" id="stage-back" aria-label="Salir de la proyección">
+        <svg viewBox="0 0 24 24" width="28" height="28"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="stage-btn" id="stage-pause" aria-label="Pausar">
+        <svg viewBox="0 0 24 24" width="26" height="26" class="i-pause"><rect x="6" y="4" width="4.2" height="16" rx="1.2" fill="currentColor"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2" fill="currentColor"/></svg>
+        <svg viewBox="0 0 24 24" width="26" height="26" class="i-play"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="stage-tap" id="stage-tap" hidden>👆 TAP · <output id="stage-bpm"></output> BPM</button>
+      <p class="stage-tip">Toca la pantalla para ver los controles</p>
+    </div>
+  </section>
+
+  <!-- Aviso de fotosensibilidad -->
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <h2 id="modal-title">⚠️ Aviso de fotosensibilidad</h2>
+      <p>Los destellos y parpadeos rápidos pueden provocar crisis en personas con epilepsia fotosensible. Úsalos con responsabilidad y no los apuntes a la cara de nadie.</p>
+      <div class="modal-actions">
+        <button type="button" class="pill pill-ghost" id="modal-cancel">Desactivar</button>
+        <button type="button" class="pill pill-accent" id="modal-ok">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
