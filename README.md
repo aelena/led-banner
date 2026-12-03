@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.png" alt="Letrero LED & Lightstick" width="100%"></p>
 
 <p align="center">
-  <a href="https://aelena.github.io/led-banner/"><img alt="Abrir la app" src="https://img.shields.io/badge/abrir-app-ff2d6f?style=for-the-badge"></a>
+  <a href="https://aelena.com/led-banner/"><img alt="Abrir la app" src="https://img.shields.io/badge/abrir-app-ff2d6f?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge"></a>
   <img alt="PWA offline" src="https://img.shields.io/badge/PWA-offline-5a0fc8?style=for-the-badge">
   <img alt="Sin dependencias" src="https://img.shields.io/badge/dependencias-0-success?style=for-the-badge">
@@ -9,7 +9,7 @@
 
 # Letrero LED & Lightstick
 
-**▶ App: <https://aelena.github.io/led-banner/>**
+**▶ App: <https://aelena.com/led-banner/>**
 
 PWA 100 % estática que convierte el móvil en **cartel LED**, **varita de luz para conciertos** o **panel de luz para fotos**. Sin backend, sin dependencias, sin build: HTML + CSS + JavaScript (módulos ES). Funciona sin conexión una vez cargada.
 
