@@ -76,10 +76,11 @@ def main():
             time.sleep(0.3)
 
         # Favorites seeded for English: 0 PLAY IT AGAIN (neon), 1 heart (panel),
-        # 2 PLAY OUR SONG (matrix), 3 WE'RE HERE (sharp), 4 2 BEERS (ascii)
+        # 2 PLAY OUR SONG (matrix), 3 WE'RE / HERE (sharp, two lines), 4 2 BEERS (ascii)
         project(0, "stage-neon", wait=2.5)
         project(1, "stage-panel", wait=3.0)
         project(2, "stage-matrix")
+        project(3, "stage-two-lines")
         project(4, "stage-ascii")
 
         pg.set_viewport_size(PHONE)

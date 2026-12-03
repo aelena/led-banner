@@ -70,13 +70,13 @@ store.seedFavorites(es ? [
   led({ text: '¡OTRA! 🔥', style: 'neon', color: '#ff6a00', particles: 'fire', font: 'bungee' }),
   led({ text: '❤️', style: 'panel', motion: 'scroll', particles: 'hearts', speed: 1.25, effect: 'neon' }),
   led({ text: '¡TOCA ESTA CANCIÓN! 🎶', style: 'matrix', color: '#ffb000', particles: 'music', motion: 'scroll' }),
-  led({ text: '¡AQUÍ ESTAMOS! 📍', style: 'sharp', color: '#00e5ff', particles: 'none', font: 'anton', effect: 'shadow' }),
+  led({ text: '¡AQUÍ\nESTAMOS! 📍', style: 'sharp', color: '#00e5ff', particles: 'none', font: 'anton', effect: 'shadow' }),
   led({ text: '2 CERVEZAS POR FAVOR 🍻', style: 'ascii', asciiTint: 'amber', asciiSet: 'classic', particles: 'none', motion: 'scroll' }),
 ] : [
   led({ text: 'PLAY IT AGAIN 🔥', style: 'neon', color: '#ff6a00', particles: 'fire', font: 'bungee' }),
   led({ text: '❤️', style: 'panel', motion: 'scroll', particles: 'hearts', speed: 1.25, effect: 'neon' }),
   led({ text: 'PLAY OUR SONG! 🎶', style: 'matrix', color: '#ffb000', particles: 'music', motion: 'scroll' }),
-  led({ text: "WE'RE HERE! 📍", style: 'sharp', color: '#00e5ff', particles: 'none', font: 'anton', effect: 'shadow' }),
+  led({ text: "WE'RE\nHERE! 📍", style: 'sharp', color: '#00e5ff', particles: 'none', font: 'anton', effect: 'shadow' }),
   led({ text: '2 BEERS PLEASE 🍻', style: 'ascii', asciiTint: 'amber', asciiSet: 'classic', particles: 'none', motion: 'scroll' }),
 ]);
 
@@ -237,9 +237,10 @@ function refreshPreview() {
 }
 
 /* ============================ Cartel: texto y emojis ============================ */
+// Enter = nueva línea (el cartel admite varias); Ctrl/Cmd+Enter = proyectar.
 const textArea = $('#led-text');
 textArea.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     textArea.blur();
     project();

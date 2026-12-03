@@ -3,6 +3,18 @@
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioned with [SemVer](https://semver.org/).
 The version lives in `js/version.js` (shown on the splash screen, header, footer and About screen, and used to name the Service Worker cache).
 
+## [0.3.0] - 2026-12-03
+
+### Added
+- **Multi-line text**: press Enter in the message box to start a new line. Each line is centered and the block is sized to fill the screen; in marquee mode the lines scroll together.
+- **Automatic wrapping in Fixed mode**: a long message without line breaks is split into 2 or 3 balanced lines when that makes the letters bigger.
+- **Two-line text in Lightstick mode** (the text box now accepts Enter).
+
+### Changed
+- *Fixed* is now the first option under Motion. *Auto* keeps text fixed (wrapping it if needed) as long as the letters stay big, and only switches to a marquee for very long messages.
+- Enter no longer starts the projection from the message box; use Ctrl/Cmd+Enter or the Project button.
+- The "We're here" example favorite now uses two lines.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

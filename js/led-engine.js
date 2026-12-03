@@ -247,45 +247,94 @@ export class LedEngine {
   layout(resetPos) {
     const { cfg, ctx, W, H } = this;
     if (!cfg || W < 2) return;
-    const text = cfg.text.trim() || ' ';
+    // Líneas: los saltos de línea del usuario se respetan; si no hay, el modo
+    // fijo prueba a repartir el texto en 1, 2 o 3 líneas equilibradas y se
+    // queda con la opción que da las letras más grandes.
+    const raw = String(cfg.text).replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const explicit = raw.length > 1;
+    const single = raw.join(' ') || ' ';
     ctx.font = fontSpec(cfg.font, 100);
-    const m = ctx.measureText(text);
-    const asc = m.actualBoundingBoxAscent ?? 72;
-    const desc = m.actualBoundingBoxDescent ?? 8;
-    const h100 = Math.max(1, asc + desc);
-    const w100 = Math.max(1, m.width);
     // Algunos efectos necesitan margen vertical (ola, sombra, trazos gruesos)
-    const room = { wave: 0.72, shadow: 0.78, outline: 0.8 }[cfg.effect] ?? (cfg.style === 'neon' ? 0.74 : 0.84);
-    const sizeH = (room * (this.opts.scale || 1) * H) / h100 * 100;
-    const sizeW = (0.92 * W) / w100 * 100;
+    const room = ({ wave: 0.72, shadow: 0.78, outline: 0.8 }[cfg.effect] ?? (cfg.style === 'neon' ? 0.74 : 0.84)) * (this.opts.scale || 1);
+    const LINE_GAP = 0.18; // espacio entre líneas, relativo a la altura de letra
+
+    const measure = (lines) => {
+      let w = 1, minW = Infinity, asc = 1, desc = 0;
+      for (const l of lines) {
+        const m = ctx.measureText(l);
+        w = Math.max(w, m.width);
+        minW = Math.min(minW, m.width);
+        asc = Math.max(asc, m.actualBoundingBoxAscent ?? 72);
+        desc = Math.max(desc, m.actualBoundingBoxDescent ?? 8);
+      }
+      const lh = (asc + desc) * (1 + LINE_GAP);
+      const total = (asc + desc) + lh * (lines.length - 1);
+      const sizeH = (room * H) / total * 100;
+      const sizeW = (0.92 * W) / w * 100;
+      const size = Math.min(sizeH, sizeW);
+      // Puntuación: tamaño, con un pequeño premio a líneas de ancho parecido
+      return { lines, w, asc, desc, lh, sizeH, size, score: size * (0.85 + 0.15 * minW / w) };
+    };
+
+    const staticFit = () => {
+      if (explicit) return measure(raw);
+      // Más líneas solo si ganan claramente (>5 %) a la mejor opción con menos.
+      const one = measure([single]);
+      const words = single.split(/\s+/);
+      if (words.length < 2 || words.length > 40) return one;
+      const join = (a, b) => words.slice(a, b).join(' ');
+      const pick = (list) => list.reduce((a, b) => (b.score > a.score ? b : a));
+      const two = [], three = [];
+      for (let i = 1; i < words.length; i++) {
+        two.push(measure([join(0, i), join(i)]));
+        for (let j = i + 1; j < words.length; j++) three.push(measure([join(0, i), join(i, j), join(j)]));
+      }
+      let best = one;
+      for (const group of [two, three]) {
+        if (!group.length) continue;
+        const c = pick(group);
+        if (c.size > best.size * 1.05) best = c;
+      }
+      return best;
+    };
 
     let mode = cfg.motion;
-    if (mode === 'auto') mode = sizeW >= sizeH * 0.6 ? 'static' : 'scroll';
-    const size = mode === 'static' ? Math.min(sizeH, sizeW) : sizeH;
+    let fit = mode === 'scroll' ? null : staticFit();
+    // Auto: fijo mientras las letras sigan siendo grandes; si no, marquesina.
+    if (mode === 'auto') mode = fit.size * (fit.asc + fit.desc) / 100 >= H * 0.16 ? 'static' : 'scroll';
+    if (mode === 'scroll') fit = measure(explicit ? raw : [single]);
+    const size = mode === 'static' ? fit.size : fit.sizeH;
+    const k = size / 100;
 
     this.mode = mode;
-    this.text = text;
     this.size = size;
     this.font = fontSpec(cfg.font, size);
-    this.textW = (w100 * size) / 100;
-    this.baseY = H / 2 + ((asc - desc) / 2) * size / 100;
+    this.textW = fit.w * k;
     this.gap = Math.max(W * 0.35, size * 0.6);
     this.period = this.textW + this.gap;
 
-    // Posición de cada grafema: efectos por letra, y emojis en modos de trazo
-    // (un emoji no se puede "trazar", se pinta relleno).
+    // Cada línea centrada en el bloque; el bloque, centrado en vertical.
+    const total = ((fit.asc + fit.desc) + fit.lh * (fit.lines.length - 1)) * k;
+    const top = (H - total) / 2;
     const stroked = cfg.style === 'neon' || cfg.effect === 'outline';
-    this.perGlyph = cfg.effect === 'rainbow' || cfg.effect === 'wave' || (stroked && IS_EMOJI.test(text));
-    this.glyphs = [];
-    if (this.perGlyph) {
-      ctx.font = this.font;
-      let prefix = '';
-      graphemes(text).forEach((s, i) => {
-        const x = ctx.measureText(prefix).width;
-        prefix += s;
-        this.glyphs.push({ s, i, x, w: ctx.measureText(prefix).width - x, emoji: IS_EMOJI.test(s) });
-      });
-    }
+    this.perGlyph = cfg.effect === 'rainbow' || cfg.effect === 'wave' || (stroked && IS_EMOJI.test(single));
+    ctx.font = this.font;
+    let gi = 0;
+    this.lines = fit.lines.map((text, n) => {
+      const w = ctx.measureText(text).width;
+      const line = { text, w, dx: (this.textW - w) / 2, y: top + fit.asc * k + n * fit.lh * k, glyphs: [] };
+      // Posición de cada grafema: efectos por letra, y emojis en modos de
+      // trazo (un emoji no se puede "trazar", se pinta relleno).
+      if (this.perGlyph) {
+        let prefix = '';
+        for (const s of graphemes(text)) {
+          const x = ctx.measureText(prefix).width;
+          prefix += s;
+          line.glyphs.push({ s, i: gi++, x, w: ctx.measureText(prefix).width - x, emoji: IS_EMOJI.test(s) });
+        }
+      }
+      return line;
+    });
 
     // Rejilla de muestreo para Matriz, Píxel y ASCII
     this.sampled = cfg.style === 'matrix' || cfg.style === 'pixel' || cfg.style === 'ascii';
@@ -388,20 +437,24 @@ export class LedEngine {
   }
 
   _drawCopy(ctx, cx) {
-    const { cfg, size, baseY: y } = this;
+    const { cfg, size } = this;
     const eff = cfg.effect;
-    if (eff === 'shadow') {
-      const steps = 7, d = size * 0.011;
-      for (let i = steps; i >= 1; i--) this._paint(ctx, cx + i * d, y + i * d, this.shadowColor, true);
+    const main = eff === 'gradient' ? this._gradient(ctx, cx) : cfg.color;
+    for (const line of this.lines) {
+      const x = cx + line.dx, y = line.y;
+      if (eff === 'shadow') {
+        const steps = 7, d = size * 0.011;
+        for (let i = steps; i >= 1; i--) this._paint(ctx, line, x + i * d, y + i * d, this.shadowColor, true);
+      }
+      if (eff === 'glitch') {
+        const a = ctx.globalAlpha;
+        ctx.globalAlpha = a * 0.8;
+        this._paint(ctx, line, x - this.jitter, y, '#ff0050', true);
+        this._paint(ctx, line, x + this.jitter, y + this.jitter * 0.25, '#00e5ff', true);
+        ctx.globalAlpha = a;
+      }
+      this._paint(ctx, line, x, y, main, false);
     }
-    if (eff === 'glitch') {
-      const a = ctx.globalAlpha;
-      ctx.globalAlpha = a * 0.8;
-      this._paint(ctx, cx - this.jitter, y, '#ff0050', true);
-      this._paint(ctx, cx + this.jitter, y + this.jitter * 0.25, '#00e5ff', true);
-      ctx.globalAlpha = a;
-    }
-    this._paint(ctx, cx, y, eff === 'gradient' ? this._gradient(ctx, cx) : cfg.color, false);
   }
 
   _gradient(ctx, cx) {
@@ -414,12 +467,12 @@ export class LedEngine {
     return g;
   }
 
-  // Pinta el texto completo en (x, y); letra a letra si hace falta.
+  // Pinta una línea en (x, y); letra a letra si hace falta.
   // `ghost`: capa auxiliar (sombra, glitch) que no lleva color propio por letra.
-  _paint(ctx, x, y, paint, ghost) {
-    if (!this.perGlyph) { this._glyph(ctx, this.text, x, y, paint, false, ghost); return; }
+  _paint(ctx, line, x, y, paint, ghost) {
+    if (!this.perGlyph) { this._glyph(ctx, line.text, x, y, paint, false, ghost); return; }
     const { cfg, size, W, time } = this;
-    for (const g of this.glyphs) {
+    for (const g of line.glyphs) {
       const gx = x + g.x;
       if (gx > W || gx + g.w < 0) continue;
       let gy = y, p = paint;

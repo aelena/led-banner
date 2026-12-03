@@ -18,8 +18,8 @@ A 100% static Progressive Web App that turns your phone into an **LED sign**, a 
 
 | Mode | What it does |
 |---|---|
-| 🔤 **LED sign** | Giant text and emoji in 6 styles: *LED panel* (dot grid, glow and floating particles), *Matrix* (real round LEDs), *Pixel* (square LEDs), *Neon* (glowing tubes), *Sharp* and *ASCII* (█▓▒░ blocks or classic ASCII art). 10 fonts, 9 letter effects (neon glow, outline, 3D shadow, gradient, rainbow, wave, glitch, heartbeat, or none). Auto-fit or marquee at 0–5x in either direction, blink, mirror, particles. |
-| 🪄 **Lightstick** | Color palettes changing to the beat: fade, hard cut, flash, pulse or rainbow, synced with **Tap Tempo** (also from the projection screen). Shows a giant symbol or your own text, which pulses with the beat. |
+| 🔤 **LED sign** | Giant text and emoji in 6 styles: *LED panel* (dot grid, glow and floating particles), *Matrix* (real round LEDs), *Pixel* (square LEDs), *Neon* (glowing tubes), *Sharp* and *ASCII* (█▓▒░ blocks or classic ASCII art). 10 fonts, 9 letter effects (neon glow, outline, 3D shadow, gradient, rainbow, wave, glitch, heartbeat, or none). **Fixed text** that fills the screen, on **one or several lines** (press Enter for a new line, or let long messages wrap automatically), or a marquee at 0–5x in either direction. Blink, mirror, particles. |
+| 🪄 **Lightstick** | Color palettes changing to the beat: fade, hard cut, flash, pulse or rainbow, synced with **Tap Tempo** (also from the projection screen). Shows a giant symbol or your own text (one or two lines), which pulses with the beat. |
 | 💡 **Photo light** | Color temperature presets (6500K, 4500K, 2700K, 1900K, sunset…), Kelvin slider, free HSL/HEX color and intensity. |
 
 Also included:
@@ -34,9 +34,9 @@ Also included:
 
 ## Screenshots
 
-| Neon | LED panel | Matrix | ASCII |
-|---|---|---|---|
-| ![Neon style](docs/screenshots/stage-neon.png) | ![LED panel style](docs/screenshots/stage-panel.png) | ![Matrix style](docs/screenshots/stage-matrix.png) | ![ASCII style](docs/screenshots/stage-ascii.png) |
+| Neon | LED panel | Matrix | Two lines | ASCII |
+|---|---|---|---|---|
+| ![Neon style](docs/screenshots/stage-neon.png) | ![LED panel style](docs/screenshots/stage-panel.png) | ![Matrix style](docs/screenshots/stage-matrix.png) | ![Fixed text on two lines](docs/screenshots/stage-two-lines.png) | ![ASCII style](docs/screenshots/stage-ascii.png) |
 
 | Splash | Sign editor | Lightstick | Photo light | About / QR |
 |---|---|---|---|---|
@@ -62,7 +62,7 @@ The site is published from the `main` branch root with GitHub Pages and served a
 ## Versioning and releases
 
 - The version lives **only** in [`js/version.js`](js/version.js) (`APP_VERSION`, SemVer). The splash screen, header, footer and About screen show it, and the Service Worker uses it to name its cache.
-- To release: bump `APP_VERSION`, add an entry to [`CHANGELOG.md`](CHANGELOG.md), commit and tag (`git tag v0.3.0`).
+- To release: bump `APP_VERSION`, add an entry to [`CHANGELOG.md`](CHANGELOG.md), commit and tag (`git tag v0.4.0`).
 - Anyone with the app open then sees **“New version available · Update”**.
 - New files must be added to the `ASSETS` list in [`sw.js`](sw.js) to be available offline.
 

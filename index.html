@@ -80,7 +80,7 @@
       <div class="field">
         <div class="text-wrap">
           <textarea id="led-text" data-bind="led.text" rows="2" maxlength="280" data-i18n-attr="placeholder:led.placeholder"
-            enterkeyhint="go" autocomplete="off" spellcheck="false"></textarea>
+            enterkeyhint="enter" autocomplete="off" spellcheck="false"></textarea>
           <button type="button" id="text-clear" class="icon-btn" data-i18n-attr="aria-label:clearText">✕</button>
         </div>
       </div>
@@ -175,8 +175,8 @@
       <div class="field">
         <span class="label" data-i18n="motion">Movimiento</span>
         <div class="seg seg-3" data-bind="led.motion">
+          <button type="button" data-value="static" data-i18n="motion.static">Fijo</button>
           <button type="button" data-value="auto" data-i18n="motion.auto">Auto</button>
-          <button type="button" data-value="static" data-i18n="motion.static">Fijo (ajustar)</button>
           <button type="button" data-value="scroll" data-i18n="motion.scroll">Marquesina</button>
         </div>
       </div>
@@ -266,8 +266,8 @@
       <div class="field">
         <span class="label" data-i18n="stick.textLabel">Texto (sustituye al símbolo)</span>
         <div class="text-wrap">
-          <input type="text" id="stick-text" data-bind="stick.text" maxlength="80" class="small-input text-input"
-            data-i18n-attr="placeholder:stick.textPh" autocomplete="off" spellcheck="false">
+          <textarea id="stick-text" data-bind="stick.text" rows="2" maxlength="80" class="small-input text-input"
+            data-i18n-attr="placeholder:stick.textPh" enterkeyhint="enter" autocomplete="off" spellcheck="false"></textarea>
           <button type="button" id="stick-text-clear" class="icon-btn" data-i18n-attr="aria-label:clearText">✕</button>
         </div>
       </div>
