@@ -1,19 +1,36 @@
 // Motor de renderizado del Cartel LED.
 // Todo se dibuja en <canvas> con requestAnimationFrame (scroll fluido a 60 fps).
 //
-// Estilos:
-//   panel  – Panel LED: rejilla de LEDs apagados de fondo, texto/emoji gigante
-//            con brillo y partículas flotando (el look de la captura de ejemplo).
-//   matrix – Matriz LED real: el texto se muestrea a una rejilla de bombillas.
-//   sharp  – Texto nítido, tipografía ultra gruesa.
-//   ascii  – Terminal retro con caracteres de bloque █ ▓ ▒ ░ y fósforo.
+// Estilos (cfg.style):
+//   panel  – Panel LED: rejilla de LEDs apagados de fondo, texto/emoji gigante.
+//   matrix – Matriz LED real: el texto se muestrea a bombillas redondas.
+//   pixel  – Igual que matrix pero con píxeles cuadrados (marcador retro).
+//   neon   – Rótulo de tubos de neón sobre pared oscura, con parpadeo ocasional.
+//   sharp  – Texto nítido sobre fondo liso.
+//   ascii  – Terminal retro: bloques █ ▓ ▒ ░ o arte ASCII clásico.
+//
+// Efectos de letra (cfg.effect): none, neon (halo), outline, shadow, gradient,
+// rainbow, wave, glitch, pulse. Funcionan con todos los estilos.
+import { fontSpec } from './fonts.js';
 
-const SANS = 'Impact, "Arial Black", "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 const MONO = '"Courier New", Courier, ui-monospace, monospace';
 const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 const EMOJI_RE = /\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu;
+const IS_EMOJI = /\p{Extended_Pictographic}/u;
 
 export const ASCII_TINTS = { green: '#33ff66', amber: '#ffb000', white: '#e8f0ff', color: null };
+
+export const EFFECTS = {
+  none: 'Ninguno',
+  neon: 'Halo neón',
+  outline: 'Contorno',
+  shadow: 'Sombra 3D',
+  gradient: 'Degradado',
+  rainbow: 'Arcoíris',
+  wave: 'Ola',
+  glitch: 'Glitch',
+  pulse: 'Latido',
+};
 
 const PARTICLE_SETS = {
   hearts: ['💗', '💖', '💗', '💕'],
@@ -34,6 +51,13 @@ function hexToRgb(hex) {
 }
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const rgbCss = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+function graphemes(text) {
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment);
+  }
+  return Array.from(text);
+}
 
 /* ------------------------------------------------------------------ */
 /* Partículas (corazones flotando, confeti...)                          */
@@ -103,7 +127,7 @@ export class Particles {
     ctx.clearRect(0, 0, W, H);
     if (!this.glyphs.length || W < 2) return;
     const confetti = this.glyphs[0] === '#confetti';
-    const rate = (confetti ? 16 : 3.2) * Math.max(0.7, W / H);
+    const rate = (confetti ? 16 : 2.4) * Math.max(0.7, W / H);
     this.acc = Math.min(this.acc + dt * rate, 3);
     while (this.acc >= 1 && this.list.length < 90) { this.acc -= 1; this.spawn(W, H); }
 
@@ -137,7 +161,14 @@ export class Particles {
 /* Motor principal                                                       */
 /* ------------------------------------------------------------------ */
 export class LedEngine {
-  constructor(container) {
+  /**
+   * @param {HTMLElement} container
+   * @param {{transparent?: boolean, scale?: number}} opts
+   *   transparent: sin fondo ni partículas propias (texto sobre el Lightstick).
+   *   scale: fracción de la altura que puede ocupar el texto.
+   */
+  constructor(container, opts = {}) {
+    this.opts = opts;
     this.el = container;
     container.classList.add('led-surface');
     this.bg = document.createElement('div');
@@ -148,7 +179,8 @@ export class LedEngine {
     this.fx.className = 'led-fx';
     this.scan = document.createElement('div');
     this.scan.className = 'led-scan';
-    container.append(this.bg, this.canvas, this.fx, this.scan);
+    if (opts.transparent) container.append(this.canvas);
+    else container.append(this.bg, this.canvas, this.fx, this.scan);
 
     this.ctx = this.canvas.getContext('2d');
     this.low = document.createElement('canvas');
@@ -164,6 +196,7 @@ export class LedEngine {
     this.x = 0; this.time = 0;
     this.running = false; this.paused = false;
     this.raf = 0; this.last = 0;
+    this.jitter = 0; this.flickerUntil = 0; this.opacity = '1';
     this._tick = this._tick.bind(this);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(container);
@@ -171,15 +204,31 @@ export class LedEngine {
 
   setConfig(cfg) {
     const prev = this.cfg;
-    this.cfg = { ...cfg };
-    const reset = !prev || prev.text !== cfg.text || prev.motion !== cfg.motion ||
-      prev.direction !== cfg.direction || prev.style !== cfg.style;
-    this.particles.setKind(cfg.particles, cfg.text);
-    this.el.dataset.style = cfg.style;
-    this.el.style.setProperty('--led-bg', cfg.bg);
-    this.el.classList.toggle('mirror', !!cfg.mirror);
+    this.cfg = { effect: 'none', font: 'impact', palette: ['#ff2d6f', '#00e5ff'], particles: 'none', ...cfg };
+    const c = this.cfg;
+    const reset = !prev || prev.text !== c.text || prev.motion !== c.motion ||
+      prev.direction !== c.direction || prev.style !== c.style || prev.font !== c.font;
+    this.particles.setKind(this.opts.transparent ? 'none' : c.particles, c.text);
+    this.el.dataset.style = c.style;
+    this.el.style.setProperty('--led-bg', c.bg);
+    this.el.classList.toggle('mirror', !!c.mirror);
     this.layout(reset);
+    this._ensureFont();
     if (!this.running) this.render(0);
+  }
+
+  // Las web fonts se cargan bajo demanda: cuando están listas se recalcula todo.
+  _ensureFont() {
+    if (!document.fonts?.check) return;
+    const spec = fontSpec(this.cfg.font, 40);
+    const text = this.cfg.text || 'A';
+    if (document.fonts.check(spec, text)) return;
+    const font = this.cfg.font;
+    document.fonts.load(spec, text).then(() => {
+      if (this.cfg?.font !== font) return;
+      this.layout(false);
+      if (!this.running) this.render(0);
+    }).catch(() => {});
   }
 
   resize() {
@@ -199,14 +248,16 @@ export class LedEngine {
     const { cfg, ctx, W, H } = this;
     if (!cfg || W < 2) return;
     const text = cfg.text.trim() || ' ';
-    ctx.font = `900 100px ${SANS}`;
+    ctx.font = fontSpec(cfg.font, 100);
     const m = ctx.measureText(text);
     const asc = m.actualBoundingBoxAscent ?? 72;
     const desc = m.actualBoundingBoxDescent ?? 8;
     const h100 = Math.max(1, asc + desc);
     const w100 = Math.max(1, m.width);
-    const sizeH = (0.84 * H) / h100 * 100;
-    const sizeW = (0.94 * W) / w100 * 100;
+    // Algunos efectos necesitan margen vertical (ola, sombra, trazos gruesos)
+    const room = { wave: 0.72, shadow: 0.78, outline: 0.8 }[cfg.effect] ?? (cfg.style === 'neon' ? 0.74 : 0.84);
+    const sizeH = (room * (this.opts.scale || 1) * H) / h100 * 100;
+    const sizeW = (0.92 * W) / w100 * 100;
 
     let mode = cfg.motion;
     if (mode === 'auto') mode = sizeW >= sizeH * 0.6 ? 'static' : 'scroll';
@@ -214,42 +265,64 @@ export class LedEngine {
 
     this.mode = mode;
     this.text = text;
-    this.font = `900 ${size}px ${SANS}`;
+    this.size = size;
+    this.font = fontSpec(cfg.font, size);
     this.textW = (w100 * size) / 100;
     this.baseY = H / 2 + ((asc - desc) / 2) * size / 100;
     this.gap = Math.max(W * 0.35, size * 0.6);
     this.period = this.textW + this.gap;
 
-    // Rejilla de muestreo para Matriz y ASCII
-    if (cfg.style === 'matrix') {
+    // Posición de cada grafema: efectos por letra, y emojis en modos de trazo
+    // (un emoji no se puede "trazar", se pinta relleno).
+    const stroked = cfg.style === 'neon' || cfg.effect === 'outline';
+    this.perGlyph = cfg.effect === 'rainbow' || cfg.effect === 'wave' || (stroked && IS_EMOJI.test(text));
+    this.glyphs = [];
+    if (this.perGlyph) {
+      ctx.font = this.font;
+      let prefix = '';
+      graphemes(text).forEach((s, i) => {
+        const x = ctx.measureText(prefix).width;
+        prefix += s;
+        this.glyphs.push({ s, i, x, w: ctx.measureText(prefix).width - x, emoji: IS_EMOJI.test(s) });
+      });
+    }
+
+    // Rejilla de muestreo para Matriz, Píxel y ASCII
+    this.sampled = cfg.style === 'matrix' || cfg.style === 'pixel' || cfg.style === 'ascii';
+    if (cfg.style === 'matrix' || cfg.style === 'pixel') {
       this.rows = Math.max(8, cfg.density | 0);
       this.cellW = this.cellH = Math.max(2, Math.floor(H / this.rows));
       this.cols = Math.ceil(W / this.cellW) + 1;
       this.oy = Math.floor((H - this.rows * this.cellH) / 2);
-      this._buildMask();
+      this._buildMask(cfg.style === 'pixel' ? 'square' : 'round');
     } else if (cfg.style === 'ascii') {
       this.rows = Math.max(10, Math.round(cfg.density * 0.6));
       this.cellH = H / this.rows;
       ctx.font = `${this.cellH}px ${MONO}`;
       this.cellW = ctx.measureText('█').width || this.cellH * 0.6;
-      // glifos algo más pequeños que la celda: se ve la rejilla de caracteres
       this.asciiFont = `bold ${this.cellH * (cfg.asciiSet === 'classic' ? 1 : 0.86)}px ${MONO}`;
       this.cols = Math.ceil(W / this.cellW) + 1;
       this.oy = 0;
     }
-    if (cfg.style === 'matrix' || cfg.style === 'ascii') {
+    if (this.sampled) {
       for (const c of [this.low, this.out, this.glow]) { c.width = this.cols; c.height = this.rows; }
       this.outImg = this.outCtx.createImageData(this.cols, this.rows);
       this.glowImg = this.glowCtx.createImageData(this.cols, this.rows);
     }
 
-    // Brillo neón: drop-shadow por CSS (lo compone la GPU, no cuesta por frame)
-    const glowColor = cfg.style === 'ascii' ? (ASCII_TINTS[cfg.asciiTint] || cfg.color) : cfg.color;
+    // Halo: drop-shadow por CSS (lo compone la GPU). Solo con el efecto
+    // "Halo neón" o en el estilo Neón (un rótulo de tubos siempre brilla).
+    const multi = cfg.effect === 'gradient' || cfg.effect === 'rainbow';
+    const glowColor = cfg.style === 'ascii' ? (ASCII_TINTS[cfg.asciiTint] || cfg.color)
+      : multi ? 'rgba(255,255,255,.55)' : cfg.color;
     const g = this.cssH || 100;
-    const [g1, g2] = cfg.style === 'ascii' ? [0.004, 0.018] : [0.012, 0.05];
-    this.canvas.style.filter = cfg.neon && cfg.style !== 'matrix'
+    const halo = (cfg.effect === 'neon' || cfg.style === 'neon') && cfg.style !== 'matrix' && cfg.style !== 'pixel';
+    const [g1, g2] = cfg.style === 'ascii' ? [0.004, 0.018] : cfg.style === 'neon' ? [0.01, 0.045] : [0.012, 0.05];
+    this.canvas.style.filter = halo
       ? `drop-shadow(0 0 ${(g * g1).toFixed(1)}px ${glowColor}) drop-shadow(0 0 ${(g * g2).toFixed(1)}px ${glowColor})`
       : 'none';
+    this.tubeCore = rgbCss(mix(hexToRgb(cfg.color), [255, 255, 255], 0.7));
+    this.shadowColor = rgbCss(mix(hexToRgb(multi ? cfg.palette[0] || cfg.color : cfg.color), [0, 0, 0], 0.65));
 
     if (resetPos || mode === 'static') {
       if (mode === 'static') this.x = (W - this.textW) / 2;
@@ -258,7 +331,7 @@ export class LedEngine {
     }
   }
 
-  _buildMask() {
+  _buildMask(shape) {
     const c = this.cellW;
     const bg = hexToRgb(this.cfg.bg);
     this.board = rgbCss(mix(bg, [255, 255, 255], 0.035));
@@ -269,32 +342,116 @@ export class LedEngine {
     mc.fillStyle = this.board;
     mc.fillRect(0, 0, c, c);
     mc.globalCompositeOperation = 'destination-out';
-    const g = mc.createRadialGradient(c / 2, c / 2, 0, c / 2, c / 2, c * 0.47);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(0.72, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    mc.fillStyle = g;
-    mc.beginPath();
-    mc.arc(c / 2, c / 2, c * 0.47, 0, Math.PI * 2);
-    mc.fill();
+    if (shape === 'square') {
+      const gap = Math.max(1, Math.round(c * 0.12));
+      mc.fillStyle = '#000';
+      mc.beginPath();
+      if (mc.roundRect) mc.roundRect(gap / 2, gap / 2, c - gap, c - gap, c * 0.12);
+      else mc.rect(gap / 2, gap / 2, c - gap, c - gap);
+      mc.fill();
+    } else {
+      const g = mc.createRadialGradient(c / 2, c / 2, 0, c / 2, c / 2, c * 0.47);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.72, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      mc.fillStyle = g;
+      mc.beginPath();
+      mc.arc(c / 2, c / 2, c * 0.47, 0, Math.PI * 2);
+      mc.fill();
+    }
     this.mask = this.ctx.createPattern(m, 'repeat');
   }
 
-  // Dibuja el texto (y sus copias para el teletipo continuo) en un contexto.
-  _drawText(ctx, x, color) {
+  /* ------------------------- pintado de texto ------------------------- */
+
+  // Dibuja el texto (y sus copias para el teletipo continuo) con el efecto activo.
+  _drawText(ctx) {
     ctx.font = this.font;
-    ctx.fillStyle = color;
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    if (this.mode === 'static' || this.cfg.speed <= 0) {
-      ctx.fillText(this.text, x, this.baseY);
-      return;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    // En estilos muestreados el texto avanza bombilla a bombilla
+    const x = this.sampled ? Math.round(this.x / this.cellW) * this.cellW : this.x;
+    if (this.cfg.effect === 'pulse') {
+      ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this.time * Math.PI * 2 * 1.1));
     }
-    const p = this.period;
-    for (let cx = (((x % p) + p) % p) - p; cx < this.W; cx += p) {
-      ctx.fillText(this.text, cx, this.baseY);
+    if (this.mode === 'static' || this.cfg.speed <= 0) {
+      this._drawCopy(ctx, x);
+    } else {
+      const p = this.period;
+      for (let cx = (((x % p) + p) % p) - p; cx < this.W; cx += p) {
+        if (cx + this.textW > -this.size) this._drawCopy(ctx, cx);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  _drawCopy(ctx, cx) {
+    const { cfg, size, baseY: y } = this;
+    const eff = cfg.effect;
+    if (eff === 'shadow') {
+      const steps = 7, d = size * 0.011;
+      for (let i = steps; i >= 1; i--) this._paint(ctx, cx + i * d, y + i * d, this.shadowColor, true);
+    }
+    if (eff === 'glitch') {
+      const a = ctx.globalAlpha;
+      ctx.globalAlpha = a * 0.8;
+      this._paint(ctx, cx - this.jitter, y, '#ff0050', true);
+      this._paint(ctx, cx + this.jitter, y + this.jitter * 0.25, '#00e5ff', true);
+      ctx.globalAlpha = a;
+    }
+    this._paint(ctx, cx, y, eff === 'gradient' ? this._gradient(ctx, cx) : cfg.color, false);
+  }
+
+  _gradient(ctx, cx) {
+    const pal = this.cfg.palette?.length ? this.cfg.palette : [this.cfg.color];
+    const L = Math.max(this.textW, this.W * 0.5);
+    const s = (this.time * 0.35 * L) % L;
+    const g = ctx.createLinearGradient(cx - s, 0, cx - s + 2 * L, 0);
+    const stops = [...pal, ...pal, pal[0]];
+    stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+    return g;
+  }
+
+  // Pinta el texto completo en (x, y); letra a letra si hace falta.
+  // `ghost`: capa auxiliar (sombra, glitch) que no lleva color propio por letra.
+  _paint(ctx, x, y, paint, ghost) {
+    if (!this.perGlyph) { this._glyph(ctx, this.text, x, y, paint, false, ghost); return; }
+    const { cfg, size, W, time } = this;
+    for (const g of this.glyphs) {
+      const gx = x + g.x;
+      if (gx > W || gx + g.w < 0) continue;
+      let gy = y, p = paint;
+      if (cfg.effect === 'wave') gy += Math.sin(time * 4 - g.i * 0.55) * size * 0.1;
+      if (cfg.effect === 'rainbow' && !ghost) p = `hsl(${(g.i * 28 + time * 140) % 360} 100% 60%)`;
+      this._glyph(ctx, g.s, gx, gy, p, g.emoji, ghost);
     }
   }
+
+  _glyph(ctx, s, x, y, paint, emoji, ghost) {
+    const mode = emoji ? 'fill' : this.cfg.style === 'neon' ? 'tube' : this.cfg.effect === 'outline' ? 'outline' : 'fill';
+    if (mode === 'fill') {
+      ctx.fillStyle = paint;
+      ctx.fillText(s, x, y);
+    } else if (mode === 'outline') {
+      ctx.strokeStyle = paint;
+      ctx.lineWidth = this.size * 0.035;
+      ctx.strokeText(s, x, y);
+    } else {
+      // Tubo de neón: trazo de color + núcleo casi blanco
+      ctx.strokeStyle = paint;
+      ctx.lineWidth = this.size * 0.075;
+      ctx.strokeText(s, x, y);
+      if (!ghost) {
+        ctx.strokeStyle = this.cfg.effect === 'rainbow' || this.cfg.effect === 'gradient' ? 'rgba(255,255,255,.65)' : this.tubeCore;
+        ctx.lineWidth = this.size * 0.022;
+        ctx.strokeText(s, x, y);
+      }
+    }
+  }
+
+  /* ---------------------------- ciclo de vida ---------------------------- */
 
   start() {
     if (this.running) return;
@@ -327,40 +484,54 @@ export class LedEngine {
         this.x += dir * this.cfg.speed * this.H * 0.5 * dt;
         if (Math.abs(this.x) > this.period * 4) this.x %= this.period;
       }
+      if (this.cfg.effect === 'glitch') {
+        this.jitter = this.size * (0.012 + (Math.random() < 0.1 ? Math.random() * 0.06 : 0));
+      }
+      if (this.cfg.style === 'neon') this._flicker(dt);
     }
     this.render(this.paused ? 0 : dt);
     this.raf = requestAnimationFrame(this._tick);
+  }
+
+  // Rótulo de neón: de vez en cuando un tubo "falla" un instante.
+  _flicker(dt) {
+    if (this.time > this.flickerUntil && Math.random() < dt * 0.22) this.flickerUntil = this.time + 0.18;
+    this._setOpacity(this.time < this.flickerUntil && Math.random() < 0.5 ? '0.35' : '1');
+  }
+
+  _setOpacity(o) {
+    if (o !== this.opacity) { this.opacity = o; this.canvas.style.opacity = o; }
   }
 
   render(dt) {
     const { cfg, ctx, W, H } = this;
     if (!cfg || W < 2) return;
     const on = !cfg.blink || Math.floor(this.time * cfg.blinkHz * 2) % 2 === 0;
+    if (cfg.style !== 'neon') this._setOpacity('1');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (cfg.style === 'matrix') this._renderMatrix(on);
+    if (cfg.style === 'matrix' || cfg.style === 'pixel') this._renderMatrix(on);
     else if (cfg.style === 'ascii') this._renderAscii(on);
     else {
       ctx.clearRect(0, 0, W, H);
-      if (on) this._drawText(ctx, this.x, cfg.color);
+      if (on) this._drawText(ctx);
     }
-    this.particles.step(dt);
+    if (!this.opts.transparent) this.particles.step(dt);
   }
 
-  _sample(on, color) {
+  _sample(on) {
     const { lowCtx, cols, rows, cellW, cellH } = this;
     lowCtx.setTransform(1, 0, 0, 1, 0, 0);
     lowCtx.clearRect(0, 0, cols, rows);
     if (on) {
-      const xs = Math.round(this.x / cellW) * cellW; // el texto avanza bombilla a bombilla
       lowCtx.setTransform(1 / cellW, 0, 0, 1 / cellH, 0, -this.oy / cellH);
-      this._drawText(lowCtx, xs, color);
+      this._drawText(lowCtx);
     }
     return lowCtx.getImageData(0, 0, cols, rows).data;
   }
 
   _renderMatrix(on) {
     const { ctx, cols, rows, cellW: c, oy, W, H, cfg } = this;
-    const d = this._sample(on, cfg.color);
+    const d = this._sample(on);
     const o = this.outImg.data, g = this.glowImg.data;
     const [ur, ug, ub] = this.unlit;
     for (let i = 0; i < d.length; i += 4) {
@@ -382,7 +553,7 @@ export class LedEngine {
     ctx.fillStyle = this.mask;
     ctx.fillRect(0, -oy, W, H);
     ctx.restore();
-    if (cfg.neon) {
+    if (cfg.effect === 'neon') {
       this.glowCtx.putImageData(this.glowImg, 0, 0);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -396,7 +567,7 @@ export class LedEngine {
   _renderAscii(on) {
     const { ctx, cols, rows, cellW, cellH, W, H, cfg } = this;
     const tint = ASCII_TINTS[cfg.asciiTint];
-    const d = this._sample(on, tint ? '#ffffff' : cfg.color);
+    const d = this._sample(on);
     ctx.clearRect(0, 0, W, H);
     ctx.font = this.asciiFont;
     ctx.textBaseline = 'middle';
@@ -406,12 +577,10 @@ export class LedEngine {
     for (let r = 0; r < rows; r++) {
       for (let col = 0; col < cols; col++) {
         const i = (r * cols + col) * 4;
-        const a = d[i + 3];
-        const k = Math.min(ramp.length - 1, Math.floor((a / 256) * ramp.length));
+        const k = Math.min(ramp.length - 1, Math.floor((d[i + 3] / 256) * ramp.length));
         if (k === 0) continue;
-        const ch = ramp[k];
         if (!tint) ctx.fillStyle = `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`;
-        ctx.fillText(ch, (col + 0.5) * cellW, (r + 0.5) * cellH);
+        ctx.fillText(ramp[k], (col + 0.5) * cellW, (r + 0.5) * cellH);
       }
     }
   }

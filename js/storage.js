@@ -4,6 +4,7 @@ const KEY_SETTINGS = 'letrero.settings.v1';
 const KEY_HISTORY = 'letrero.history.v1';
 const KEY_FAVS = 'letrero.favorites.v1';
 const KEY_SEEDED = 'letrero.seeded.v1';
+const KEY_PALETTES = 'letrero.palettes.v1';
 export const HISTORY_MAX = 20;
 
 function read(key, fallback) {
@@ -55,7 +56,7 @@ export function saveSettingsNow(state) {
 }
 
 // Firma de un banner: mismo texto + mismo aspecto = mismo elemento.
-const signature = (c) => [c.text, c.style, c.color, c.bg, c.particles, c.motion].join('\u0001');
+const signature = (c) => [c.text, c.style, c.color, c.bg, c.particles, c.motion, c.font, c.effect].join('\u0001');
 
 export const getHistory = () => read(KEY_HISTORY, []);
 export const getFavorites = () => read(KEY_FAVS, []);
@@ -106,4 +107,29 @@ export function seedFavorites(cfgs) {
     write(KEY_FAVS, cfgs.map((cfg) => ({ id: uid(), ts: Date.now(), cfg })));
   }
   write(KEY_SEEDED, true);
+}
+
+/* ------------------------- Paletas personalizadas ------------------------- */
+export const getPalettes = () => read(KEY_PALETTES, []);
+
+export function savePalette(name, colors) {
+  const list = getPalettes();
+  const p = { id: uid(), name, colors: colors.slice() };
+  list.push(p);
+  write(KEY_PALETTES, list);
+  return p;
+}
+
+/** Elimina una paleta y devuelve una función para deshacerlo. */
+export function deletePalette(id) {
+  const list = getPalettes();
+  const idx = list.findIndex((p) => p.id === id);
+  if (idx < 0) return () => {};
+  const [removed] = list.splice(idx, 1);
+  write(KEY_PALETTES, list);
+  return () => {
+    const now = getPalettes();
+    now.splice(Math.min(idx, now.length), 0, removed);
+    write(KEY_PALETTES, now);
+  };
 }

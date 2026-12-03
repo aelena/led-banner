@@ -1,5 +1,5 @@
 // Modo B (Varita de luz / Lightstick) y Modo C (Panel de luz para fotos).
-import { Particles } from './led-engine.js';
+import { Particles, LedEngine } from './led-engine.js';
 
 /* ---------------------------- utilidades de color ---------------------------- */
 export function hexToRgb(hex) {
@@ -52,33 +52,26 @@ export function hslToHex(h, s, l) {
 }
 
 /* --------------------------------- datos --------------------------------- */
-export const STICK_PALETTES = [
-  { name: 'Fiesta', colors: ['#ff0055', '#00e5ff', '#ffe600', '#7cff00'] },
-  { name: 'Cyberpunk', colors: ['#ff00c8', '#00f0ff', '#7a00ff'] },
-  { name: 'Fuego', colors: ['#ff1e00', '#ff7b00', '#ffd000'] },
-  { name: 'Hielo', colors: ['#00b3ff', '#ffffff', '#5b5bff'] },
-  { name: 'Rosa', colors: ['#ff2d6f', '#ff8fc7', '#ffffff'] },
-  { name: 'Rojigualda', colors: ['#c60b1e', '#ffc400'] },
-  { name: 'Arcoíris', colors: ['#ff0000', '#ff8800', '#ffee00', '#00dd44', '#0088ff', '#9900ff'] },
+// name/sub son claves de traducción (js/i18n.js)
+export const BUILTIN_PALETTES = [
+  { id: 'party', name: 'pal.party', colors: ['#ff0055', '#00e5ff', '#ffe600', '#7cff00'] },
+  { id: 'cyber', name: 'pal.cyber', colors: ['#ff00c8', '#00f0ff', '#7a00ff'] },
+  { id: 'fire', name: 'pal.fire', colors: ['#ff1e00', '#ff7b00', '#ffd000'] },
+  { id: 'ice', name: 'pal.ice', colors: ['#00b3ff', '#ffffff', '#5b5bff'] },
+  { id: 'pink', name: 'pal.pink', colors: ['#ff2d6f', '#ff8fc7', '#ffffff'] },
+  { id: 'spain', name: 'pal.spain', colors: ['#c60b1e', '#ffc400'] },
+  { id: 'rainbow', name: 'pal.rainbow', colors: ['#ff0000', '#ff8800', '#ffee00', '#00dd44', '#0088ff', '#9900ff'] },
 ];
 
-export const STICK_EFFECTS = {
-  fade: 'Suave',
-  strobe: 'Corte seco',
-  flash: 'Flash',
-  pulse: 'Pulso',
-  rainbow: 'Arcoíris',
-};
-
 export const PHOTO_PRESETS = [
-  { name: 'Fría', sub: '6500K', kelvin: 6500 },
-  { name: 'Neutra', sub: '4500K', kelvin: 4500 },
-  { name: 'Cálida', sub: '2700K', kelvin: 2700 },
-  { name: 'Vela', sub: '1900K', kelvin: 1900 },
-  { name: 'Atardecer', sub: 'naranja/rosa', color: '#ff9a7a' },
-  { name: 'Neón azul', sub: 'creativa', color: '#00a2ff' },
-  { name: 'Magenta', sub: 'cyberpunk', color: '#ff1fd2' },
-  { name: 'Rojo', sub: 'dramática', color: '#ff1a1a' },
+  { name: 'ph.cold', sub: '6500K', kelvin: 6500 },
+  { name: 'ph.neutral', sub: '4500K', kelvin: 4500 },
+  { name: 'ph.warm', sub: '2700K', kelvin: 2700 },
+  { name: 'ph.candle', sub: '1900K', kelvin: 1900 },
+  { name: 'ph.sunset', sub: 'ph.sunsetSub', color: '#ff9a7a' },
+  { name: 'ph.blue', sub: 'ph.creative', color: '#00a2ff' },
+  { name: 'ph.magenta', sub: 'ph.cyber', color: '#ff1fd2' },
+  { name: 'ph.red', sub: 'ph.dramatic', color: '#ff1a1a' },
 ];
 
 /* ------------------------------ Tap Tempo ------------------------------ */
@@ -105,10 +98,15 @@ export class LightStick {
     this.bg.className = 'stick-bg';
     this.icon = document.createElement('div');
     this.icon.className = 'stick-icon';
+    this.textEl = document.createElement('div');
+    this.textEl.className = 'stick-text';
     this.fx = document.createElement('canvas');
     this.fx.className = 'led-fx';
-    container.append(this.bg, this.icon, this.fx);
+    container.append(this.bg, this.icon, this.textEl, this.fx);
     this.particles = new Particles(this.fx);
+    // Texto opcional encima de los colores: mismo motor que el Cartel LED
+    this.textEng = new LedEngine(this.textEl, { transparent: true, scale: 0.75 });
+    this.hasText = false;
     this.cfg = null;
     this.running = false;
     this.paused = false;
@@ -126,8 +124,21 @@ export class LightStick {
 
   setConfig(cfg) {
     this.cfg = { ...cfg, palette: cfg.palette.length ? cfg.palette.slice() : ['#ffffff'] };
-    this.icon.textContent = cfg.icon || '';
-    this.particles.setKind(cfg.particles ? 'auto' : 'none', cfg.icon || '');
+    const text = (cfg.text || '').trim();
+    this.hasText = !!text;
+    this.icon.textContent = text ? '' : cfg.icon || '';
+    this.textEl.hidden = !text;
+    if (text) {
+      this.textEng.setConfig({
+        text, style: 'sharp', color: cfg.textColor, bg: '#000000', font: cfg.font,
+        effect: cfg.textEffect, palette: this.cfg.palette, motion: 'auto', direction: 'left',
+        speed: cfg.textSpeed, density: 28, blink: false, blinkHz: 2, mirror: false, particles: 'none',
+      });
+      if (this.running) this.textEng.start();
+    } else {
+      this.textEng.stop();
+    }
+    this.particles.setKind(cfg.particles ? 'auto' : 'none', text || cfg.icon || '');
     if (!this.running) this.render(0);
   }
 
@@ -139,11 +150,12 @@ export class LightStick {
     this.running = true;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this._tick);
+    if (this.hasText) this.textEng.start();
   }
 
-  stop() { this.running = false; cancelAnimationFrame(this.raf); }
-  setPaused(p) { this.paused = p; }
-  destroy() { this.stop(); this.ro.disconnect(); this.el.replaceChildren(); }
+  stop() { this.running = false; cancelAnimationFrame(this.raf); this.textEng.stop(); }
+  setPaused(p) { this.paused = p; this.textEng.setPaused(p); }
+  destroy() { this.stop(); this.textEng.destroy(); this.ro.disconnect(); this.el.replaceChildren(); }
 
   _tick(now) {
     if (!this.running) return;
@@ -172,10 +184,9 @@ export class LightStick {
       default: col = mix(pal[i], pal[(i + 1) % n], ease(f));
     }
     this.bg.style.backgroundColor = rgbToHex(col);
-    if (cfg.icon) {
-      const s = 1 + 0.18 * Math.pow(1 - f, 3);
-      this.icon.style.transform = `scale(${s.toFixed(3)})`;
-    }
+    const s = `scale(${(1 + 0.18 * Math.pow(1 - f, 3)).toFixed(3)})`;
+    if (this.hasText) this.textEl.style.transform = `scale(${(1 + 0.08 * Math.pow(1 - f, 3)).toFixed(3)})`;
+    else if (cfg.icon) this.icon.style.transform = s;
     this.particles.step(dt);
   }
 }

@@ -1,18 +1,35 @@
 # Changelog
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado [SemVer](https://semver.org/lang/es/).
-La versión vive en `js/version.js` (la muestran la splash screen y el pie, y nombra la caché del Service Worker).
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioned with [SemVer](https://semver.org/).
+The version lives in `js/version.js` (shown on the splash screen, header, footer and About screen, and used to name the Service Worker cache).
+
+## [0.2.0] - 2026-12-03
+
+### Added
+- **Bilingual app (English / Spanish)**: detected from the browser language, switchable from the header (ES | EN) and remembered.
+- **Fonts**: 10 typefaces to choose from (Block, Anton, Bebas, Bungee, Orbitron, Rounded, Pacifico, Monoton, Pixel, System). The web fonts are bundled (SIL OFL 1.1) so they work offline.
+- **New styles**: *Pixel* (square LEDs, retro scoreboard) and *Neon* (glowing tubes on a dark wall, with the occasional flicker). Style buttons now show a small preview.
+- **Letter effects**: None, Neon glow, Outline, 3D shadow, Gradient, Rainbow, Wave, Glitch and Heartbeat. They work with every style.
+- **Palette editor**: save your own palettes with a name, delete them (with undo). Palettes are shared between the Lightstick and the Gradient effect.
+- **Text in Lightstick mode**, with its own color, font, effect and scrolling, pulsing with the beat.
+- **About screen** with a QR code for https://aelena.com/led-banner/, Share and Copy link buttons, and license links.
+
+### Changed
+- The app is now called **LED Banner** (same name in both languages).
+- Order in the sign editor: text → style → font → effect → emojis.
+- The glow around letters is no longer on by default; it is now the optional *Neon glow* effect.
+- README in English, new banner ("PLAY IT AGAIN 🔥") and screenshots.
 
 ## [0.1.0] - 2026-12-03
 
-### Añadido
-- **Cartel LED** con cuatro estilos: *Panel LED* (rejilla de LEDs de fondo, texto/emoji gigante con brillo y partículas), *Matriz* (muestreo real a bombillas, densidad ajustable), *Nítido* y *ASCII* (bloques █▓▒░ o arte ASCII clásico @#*+:., fósforo verde/ámbar/blanco y scanlines).
-- Movimiento Auto / Fijo (auto-ajuste al tamaño de pantalla) / Marquesina, velocidad 0–5x y dirección.
-- Efectos: neón, parpadeo con frecuencia ajustable, espejo; partículas (corazones, brillos, fuego, fiesta, música, confeti o los emojis del propio texto).
-- Selector rápido de emojis por categorías.
-- Historial automático (últimos 20) y favoritos con carga en un toque de texto + configuración.
-- **Lightstick**: paletas predefinidas y editables, transiciones suave / corte seco / flash / pulso / arcoíris, Tap Tempo (también desde la proyección) y símbolo central que late con el beat.
-- **Luz foto**: presets de temperatura (6500K, 4500K, 2700K, 1900K, atardecer…), control de Kelvin, color libre HSL/HEX e intensidad.
-- Proyección a pantalla completa con Wake Lock, Fullscreen API (con fallback `100dvh`), controles que aparecen al tocar y se ocultan a los 3 s, botón atrás de Android cierra la proyección.
-- PWA instalable con Service Worker cache-first (funciona en modo avión), aviso de nueva versión, splash screen con versión.
-- Licencia MIT, banner y capturas en `docs/` (regenerables con `tools/screenshots.py`).
+### Added
+- **LED sign** with four styles: *LED panel* (dot grid background, giant glowing text/emoji with particles), *Matrix* (real dot-matrix sampling, adjustable density), *Sharp* and *ASCII* (█▓▒░ blocks or classic ASCII art, green/amber/white phosphor and scanlines).
+- Auto / Fixed (fit to screen) / Marquee motion, 0–5x speed and direction.
+- Effects: neon, blink with adjustable rate, mirror; particles (hearts, sparkles, fire, party, music, confetti or the message's own emojis).
+- Quick emoji picker by category.
+- Automatic history (last 20) and favorites that restore text and settings in one tap.
+- **Lightstick**: built-in and editable palettes, fade / hard cut / flash / pulse / rainbow transitions, Tap Tempo (also while projecting) and a center symbol that beats with the music.
+- **Photo light**: color temperature presets (6500K, 4500K, 2700K, 1900K, sunset…), Kelvin control, free HSL/HEX color and intensity.
+- Full-screen projection with Wake Lock, Fullscreen API (with `100dvh` fallback), controls that appear on tap and hide after 3 s; Android's back button closes the projection.
+- Installable PWA with cache-first Service Worker (works in airplane mode), new-version notice, splash screen with version.
+- MIT License, banner and screenshots in `docs/` (regenerated with `tools/screenshots.py`).
