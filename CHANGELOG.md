@@ -3,6 +3,11 @@
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioned with [SemVer](https://semver.org/).
 The version lives in `js/version.js` (shown on the splash screen, header, footer and About screen, and used to name the Service Worker cache).
 
+## [0.3.1] - 2026-12-05
+
+### Added
+- Visit statistics with GoatCounter: no cookies and no personal data, so no consent banner. Only page views are counted; nothing typed in the app is sent.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added
